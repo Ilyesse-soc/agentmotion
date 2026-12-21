@@ -8,7 +8,7 @@ on:
         type: string
       brand:
         description: Brand name
-        default: Coach Performance
+        default: ChestNico
         type: string
       format:
         type: choice
@@ -23,10 +23,12 @@ permissions:
   contents: read
 jobs:
   render:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -49,7 +51,7 @@ jobs:
           COLOR: ${{ inputs.color }}
         run: |
           node server.mjs > /tmp/motion.log 2>&1 &
-          node scripts/generate.mjs
+          node scripts/generate.mjs || { cat /tmp/motion.log; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: motion-video
