@@ -1,0 +1,58 @@
+name: Generate motion video
+on:
+  workflow_dispatch:
+    inputs:
+      brief:
+        description: Creative brief
+        required: true
+        type: string
+      brand:
+        description: Brand name
+        default: Coach Performance
+        type: string
+      format:
+        type: choice
+        options: [horizontal, vertical, square]
+      duration:
+        type: choice
+        options: ['15', '30', '45', '60']
+      color:
+        default: '#b9ff45'
+        type: string
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npx givemotion install
+      - run: npx givemotion doctor
+      - name: Start Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/tags && break; sleep 2; done
+          ollama pull qwen2.5-coder:3b
+      - name: Generate video
+        env:
+          BRIEF: ${{ inputs.brief }}
+          BRAND: ${{ inputs.brand }}
+          FORMAT: ${{ inputs.format }}
+          DURATION: ${{ inputs.duration }}
+          COLOR: ${{ inputs.color }}
+        run: |
+          node server.mjs > /tmp/motion.log 2>&1 &
+          node scripts/generate.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motion-video
+          path: output/video.mp4
+          if-no-files-found: error
+          retention-days: 7
